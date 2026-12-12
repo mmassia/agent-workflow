@@ -133,7 +133,7 @@ function scheduleCmd(args, io) {
       platform: { type: 'string' }, // for tests and previews: darwin, linux, win32
     },
   }).values;
-  const bin = fileURLToPath(new URL('../bin/agent-workflow.js', import.meta.url));
+  const bin = fileURLToPath(new URL('../cli/agent-workflow.js', import.meta.url));
   for (const l of schedule({ platform: v.platform, bin, every: v.every, at: v.at, off: v.off, status: v.status, install: v.install, dryRun: v['dry-run'] })) io.out(l + '\n');
   return 0;
 }

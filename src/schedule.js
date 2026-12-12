@@ -7,7 +7,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { UserError } from './errors.js';
 
-export const LABEL = 'io.github.maxmammia.agent-workflow';
+export const LABEL = 'io.github.mmassia.agent-workflow';
 export const CRON_MARK = '# agent-workflow';
 const TIMEOUT = 15000;
 

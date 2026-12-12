@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "description": "Plan with a strong model, build with a cheaper one, stamp commits with AI trailers, and rank models and tools from them.",
   "type": "module",
-  "bin": { "agent-workflow": "bin/agent-workflow.js" },
+  "bin": { "agent-workflow": "cli/agent-workflow.js" },
   "engines": { "node": ">=20" },
-  "files": ["bin", "src", "skills", "hooks", "docs/metrics.md", "README.md", "LICENSE"],
+  "files": ["cli", "src", "skills", "hooks", "docs/metrics.md", "README.md", "LICENSE"],
   "scripts": { "test": "node --test" },
   "license": "MIT"
 }

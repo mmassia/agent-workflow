@@ -9,27 +9,27 @@ Stats read those trailers to rank providers, models and tools.
 Claude Code:
 
 ```
-/plugin marketplace add maxmammia/agent-workflow
+/plugin marketplace add mmassia/agent-workflow
 /plugin install agent-workflow@agent-workflow
 ```
 
 Any other agent (Cursor, Codex, Gemini CLI, ...): clone, then symlink the skills into the folder your agent reads (`~/.claude/skills`, `.agents/skills` or `.cursor/skills`):
 
 ```
-git clone https://github.com/maxmammia/agent-workflow
+git clone https://github.com/mmassia/agent-workflow
 ln -s "$PWD/agent-workflow/skills/"* ~/.claude/skills/
 ```
 
 Commit hook, in the repo you want stamped:
 
 ```
-npx github:maxmammia/agent-workflow install-hook
+npx github:mmassia/agent-workflow install-hook
 ```
 
 Analytics:
 
 ```
-npx github:maxmammia/agent-workflow stats
+npx github:mmassia/agent-workflow stats
 ```
 
 ## The workflow
@@ -60,11 +60,11 @@ Claude Code, Cursor and Gemini CLI are detected. For others set `AI_AGENT`, `AI_
 ## Analytics
 
 ```
-npx github:maxmammia/agent-workflow stats                       # this repo, last 90 days
-npx github:maxmammia/agent-workflow stats --repo ~/a --repo ~/b --since 30d --by tool
-npx github:maxmammia/agent-workflow stats --json                 # or --md report.md
-npx github:maxmammia/agent-workflow report                       # writes <reportsDir>/<date>.md and .json
-npx github:maxmammia/agent-workflow schedule --every week        # local launchd job (macOS); prints a crontab line (Linux) or schtasks command (Windows)
+npx github:mmassia/agent-workflow stats                       # this repo, last 90 days
+npx github:mmassia/agent-workflow stats --repo ~/a --repo ~/b --since 30d --by tool
+npx github:mmassia/agent-workflow stats --json                 # or --md report.md
+npx github:mmassia/agent-workflow report                       # writes <reportsDir>/<date>.md and .json
+npx github:mmassia/agent-workflow schedule --every week        # local launchd job (macOS); prints a crontab line (Linux) or schtasks command (Windows)
 ```
 
 Sample output (synthetic data):

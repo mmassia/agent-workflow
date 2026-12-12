@@ -4,5 +4,5 @@
   "description": "Plan with a strong model, build with a cheaper one, and measure which models and tools perform from commit trailers.",
   "author": { "name": "Max Mammia" },
   "license": "MIT",
-  "repository": "https://github.com/maxmammia/agent-workflow"
+  "repository": "https://github.com/mmassia/agent-workflow"
 }

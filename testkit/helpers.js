@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-export const BIN = new URL('../bin/agent-workflow.js', import.meta.url).pathname;
+export const BIN = new URL('../cli/agent-workflow.js', import.meta.url).pathname;
 export const tmp = () => mkdtempSync(join(tmpdir(), 'aw-test-'));
 
 const GIT = ['-c', 'core.hooksPath=/dev/null', '-c', 'user.name=Test', '-c', 'user.email=test@example.com'];
