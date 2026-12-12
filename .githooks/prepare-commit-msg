@@ -1,0 +1,63 @@
+#!/bin/sh
+# Stamps commits made by an AI coding agent with AI-Tool, AI-Model, AI-Effort
+# and AI-Session trailers, so model choice can be analysed later:
+#   git log --format='%h %(trailers:key=AI-Tool,valueonly,separator=) %(trailers:key=AI-Model,valueonly,separator=) %(trailers:key=AI-Effort,valueonly,separator=) %s'
+# A commit made by hand (no agent marker, no trailers) is left alone.
+# Enabled with: git config core.hooksPath .githooks
+#
+# Detection, most reliable first:
+#   Claude Code  CLAUDECODE=1; model from the session transcript, effort from CLAUDE_EFFORT
+#   Cursor       CURSOR_AGENT=1 (set on agent commands; verified in Cursor's bundle)
+#   Gemini CLI   GEMINI_CLI=1 (set on shell commands)
+#   anything     AI_AGENT (generic marker some agents set)
+#   override     AI_TOOL / AI_MODEL / AI_EFFORT / AI_SESSION in the tool's terminal env
+# Agents the hook cannot detect (Antigravity, Grok) write the trailers themselves
+# (AGENTS.md → Commands); the hook never overwrites trailers it did not detect.
+
+msg_file="$1"
+source="$2"
+case "$source" in merge|squash) exit 0 ;; esac
+
+tool="${AI_TOOL:-}"
+model="${AI_MODEL:-}"
+effort="${AI_EFFORT:-}"
+session="${AI_SESSION:-}"
+
+if [ "$CLAUDECODE" = "1" ]; then
+  tool="${tool:-claude-code}"
+  effort="${effort:-${CLAUDE_EFFORT:-default}}"
+  session="${session:-$CLAUDE_CODE_SESSION_ID}"
+  if [ -z "$model" ] && [ -n "$CLAUDE_CODE_SESSION_ID" ]; then
+    transcript=$(ls -t "$HOME"/.claude/projects/*/"$CLAUDE_CODE_SESSION_ID".jsonl 2>/dev/null | head -1)
+    [ -n "$transcript" ] && model=$(grep -o '"model":"claude-[^"]*"' "$transcript" | tail -1 | sed 's/.*:"\(.*\)"/\1/')
+  fi
+elif [ "$CURSOR_AGENT" = "1" ]; then
+  tool="${tool:-cursor}"
+  session="${session:-$CURSOR_CONVERSATION_ID}"
+elif [ "$GEMINI_CLI" = "1" ]; then
+  tool="${tool:-gemini-cli}"
+elif [ -n "$AI_AGENT" ]; then
+  tool="${tool:-$(printf '%s' "$AI_AGENT" | cut -d_ -f1)}"
+fi
+
+has() { grep -qi "^$1:" "$msg_file"; }
+
+if [ -z "$tool" ]; then
+  # Undetected agent that wrote its own trailers: fill the gaps, keep its values.
+  has AI-Tool || has AI-Model || exit 0
+  has AI-Model  || git interpret-trailers --in-place --trailer "AI-Model: unknown" "$msg_file"
+  has AI-Effort || git interpret-trailers --in-place --trailer "AI-Effort: n/a" "$msg_file"
+  exit 0
+fi
+
+# Detected values win; an agent-written model is kept when we could not read one.
+if [ -z "$model" ]; then
+  model=$(grep -i '^AI-Model:' "$msg_file" | tail -1 | sed 's/^[^:]*: *//')
+fi
+
+git interpret-trailers --in-place --if-exists replace \
+  --trailer "AI-Tool: $tool" \
+  --trailer "AI-Model: ${model:-unknown}" \
+  --trailer "AI-Effort: ${effort:-n/a}" \
+  ${session:+--trailer "AI-Session: $session"} \
+  "$msg_file"
