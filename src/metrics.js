@@ -1,6 +1,7 @@
 import { providerOf } from './models.js';
 
-const FIXUP_RE = /\b(fix|fixes|fixed|bug|broken|revert|hotfix|regression|review)\b/i;
+// "review" is deliberately absent: a planned review commit is an expected follow-up, not evidence of an error.
+export const FIXUP_RE = /\b(fix|fixes|fixed|bug|bugs|broken|revert|reverts|reverted|hotfix|regression)\b/i;
 const FIXUP_WINDOW_MS = 72 * 3600 * 1000;
 
 /**
@@ -8,7 +9,8 @@ const FIXUP_WINDOW_MS = 72 * 3600 * 1000;
  * - reverted: a later revert commit names this commit (direct target only).
  * - fixedUp (HEURISTIC): a later commit within 72h whose subject matches
  *   FIXUP_RE and shares a file with an earlier agent commit marks the nearest
- *   earlier agent commit per shared file. It can misfire on unrelated "fix"
+ *   earlier agent commit per shared file, unless both carry the same AI-Session
+ *   (a session finishing its own work). It can misfire on unrelated "fix"
  *   commits and miss fixes that don't say so; see docs/metrics.md.
  */
 export function markErrors(commits) {
@@ -28,7 +30,9 @@ export function markErrors(commits) {
       const hit = new Set();
       for (const f of new Set(c.files)) {
         const prev = lastAgentByFile.get(f);
-        if (prev && prev !== c && c.time - prev.time <= FIXUP_WINDOW_MS) hit.add(prev);
+        if (!prev || prev === c || c.time - prev.time > FIXUP_WINDOW_MS) continue;
+        if (c.session && prev.session === c.session) continue; // same session finishing its own work
+        hit.add(prev);
       }
       for (const p of hit) p.fixedUp = true;
     }
@@ -38,6 +42,13 @@ export function markErrors(commits) {
 }
 
 const rate = (n, d) => (d > 0 ? n / d : null);
+
+/** Nearest-rank 95th percentile of numbers; Infinity (no cap) when empty. */
+function percentile95(values) {
+  if (!values.length) return Infinity;
+  const v = [...values].sort((a, b) => a - b);
+  return v[Math.min(v.length - 1, Math.ceil(0.95 * v.length) - 1)];
+}
 
 const keyOf = {
   provider: (c) => providerOf(c.model),
@@ -60,6 +71,8 @@ const transcriptName = (c) => c.agent || (c.attributed ? 'main' : 'all');
 export function aggregate(commits, sessions = [], { by = 'model' } = {}) {
   if (!keyOf[by]) throw new Error(`Unknown grouping: ${by}`);
   const agentCommits = markErrors(commits).filter((c) => !c.human);
+  // per-commit cap: the 95th percentile of agent commit sizes, so one generated lockfile can't win on lines
+  const lineCap = percentile95(agentCommits.map((c) => c.added + c.deleted));
   const tr = new Map(sessions.map((s) => [sessionKey(s.session, s.transcript ?? 'all'), s]));
   const transcriptOf = (c) => (c.session ? tr.get(sessionKey(c.session, transcriptName(c))) : undefined);
 
@@ -92,6 +105,8 @@ export function aggregate(commits, sessions = [], { by = 'model' } = {}) {
     const sum = (f) => g.commits.reduce((a, c) => a + f(c), 0);
     let tokens = 0;
     let outTokens = 0;
+    let freshIn = 0;
+    let cacheRead = 0;
     let calls = 0;
     let errs = 0;
     let tokenCommits = 0;
@@ -106,10 +121,14 @@ export function aggregate(commits, sessions = [], { by = 'model' } = {}) {
           if ((by === 'model' ? m : providerOf(m)) !== g.name) continue;
           tokens += t.inputTokens + t.outputTokens + t.cacheRead + t.cacheWrite;
           outTokens += t.outputTokens;
+          freshIn += t.inputTokens + t.cacheWrite;
+          cacheRead += t.cacheRead;
         }
       } else {
         tokens += (s.inputTokens + s.outputTokens + s.cacheRead + s.cacheWrite) * share;
         outTokens += s.outputTokens * share;
+        freshIn += (s.inputTokens + s.cacheWrite) * share;
+        cacheRead += s.cacheRead * share;
       }
     }
     const reverted = sum((c) => (c.reverted ? 1 : 0));
@@ -117,6 +136,7 @@ export function aggregate(commits, sessions = [], { by = 'model' } = {}) {
     const bad = sum((c) => (c.reverted || c.fixedUp ? 1 : 0));
     const linesAdded = sum((c) => c.added);
     const linesDeleted = sum((c) => c.deleted);
+    const linesChangedCapped = sum((c) => Math.min(c.added + c.deleted, lineCap));
     result.push({
       name: g.name,
       commits: n,
@@ -125,12 +145,16 @@ export function aggregate(commits, sessions = [], { by = 'model' } = {}) {
       linesDeleted,
       linesChanged: linesAdded + linesDeleted,
       linesChangedPerCommit: rate(linesAdded + linesDeleted, n),
+      linesChangedCapped,
+      linesChangedCappedPerCommit: rate(linesChangedCapped, n),
       filesTouched: g.files.size,
       revertRate: rate(reverted, n),
       fixUpRate: rate(fixedUp, n),
       errorRate: rate(bad, n),
       toolErrorRate: rate(errs, calls),
       outputTokensPerCommit: rate(outTokens, tokenCommits),
+      freshInputPerCommit: rate(freshIn, tokenCommits),
+      cacheReadPerCommit: rate(cacheRead, tokenCommits),
       tokensPerCommit: rate(tokens, tokenCommits),
       tokenCommits,
       activeDays: g.days.size,

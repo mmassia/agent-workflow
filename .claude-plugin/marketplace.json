@@ -1,6 +1,9 @@
 {
   "name": "agent-workflow",
-  "owner": { "name": "Max Mammia" },
+  "description": "Plan with a strong model, build with a cheaper one, and rank models and tools from commit trailers.",
+  "owner": {
+    "name": "Max Mammia"
+  },
   "plugins": [
     {
       "name": "agent-workflow",

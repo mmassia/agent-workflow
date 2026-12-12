@@ -76,11 +76,12 @@ test('renderers contain each board title', () => {
     by: 'model', minCommits: 10, transcripts: true,
     totals: { commits: 12, agentCommits: 12, humanCommits: 0, reattributed: 2, tokenCommits: 6 },
     models: [{ name: 'm', commits: 12, linesAdded: 1, linesDeleted: 0, errorRate: 0, toolErrorRate: null, tokensPerCommit: null }],
-    ranking: { boards: [board('best-overall', 'Best overall', 'score'), board('most-output', 'Most output', 'commits')], notEnoughData: [{ name: 'z', commits: 2 }], minCommits: 10 },
+    ranking: { boards: [board('best-overall', 'Best overall', 'score'), board('most-output', 'Most output', 'linesChangedCapped'), { ...board('most-efficient', 'Most efficient', 'outputTokensPerCommit'), entries: [{ rank: 1, name: 'm', value: 1500, commits: 12, freshInputPerCommit: 2000, cacheReadPerCommit: null }] }], notEnoughData: [{ name: 'z', commits: 2 }], minCommits: 10 },
     insights: ['one'], warnings: [],
   };
   for (const out of [renderMarkdown(r), renderTerminal(r)]) {
-    assert.ok(out.includes('Best overall') && out.includes('Most output'));
+    assert.ok(out.includes('Best overall') && out.includes('Most output') && out.includes('Most efficient'));
+    assert.match(out, /Fresh input\/commit/);
     assert.match(out, /Coverage: tokens from 6 of 12 agent commits/);
     assert.match(out, /2 commits re-attributed from transcripts/);
     assert.match(out, /Not enough data/);
@@ -198,6 +199,15 @@ test('install-hook: copies, sets hooksPath, refuses to clobber or to override an
   assert.equal(r.code, 1);
   assert.match(r.err, /core\.hooksPath is already "elsewhere"/);
   assert.ok(!existsSync(join(other, '.githooks')));
+
+  // hooks already in .git/hooks would be switched off by core.hooksPath: refuse without --force
+  const legacy = makeRepo(join(root, 'l'));
+  writeFileSync(join(legacy, '.git', 'hooks', 'pre-commit'), '#!/bin/sh\n');
+  const l = cli(['install-hook', '--repo', legacy]);
+  assert.equal(l.code, 1);
+  assert.match(l.err, /pre-commit/);
+  assert.ok(!existsSync(join(legacy, '.githooks')));
+  assert.throws(() => execFileSync('git', ['-C', legacy, 'config', '--get', 'core.hooksPath'], { stdio: 'ignore' }));
   rmSync(root, { recursive: true, force: true });
 });
 

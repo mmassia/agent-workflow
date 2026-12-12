@@ -2,8 +2,8 @@
 // Writes: <repo>/.githooks/prepare-commit-msg and (only when unset) local core.hooksPath.
 // Undo: delete that file; `git config --unset core.hooksPath`.
 import { execFileSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { repoRoot } from './git.js';
 import { UserError } from './errors.js';
@@ -30,6 +30,20 @@ export function installHook({ repo, force = false, source = HOOK_SOURCE }) {
     throw new UserError(
       `core.hooksPath is already "${hooksPath}", so nothing was changed. Copy ${source} into that folder yourself, or run: git config core.hooksPath .githooks (then re-run install-hook).`,
     );
+  if (!hooksPath && !force) {
+    // pointing core.hooksPath at .githooks would silently switch off hooks the repo already runs
+    let active = [];
+    try {
+      const dir = resolve(root, git(root, ['rev-parse', '--git-path', 'hooks']));
+      active = readdirSync(dir).filter((f) => !f.endsWith('.sample') && !f.startsWith('.'));
+    } catch {
+      // no hooks folder
+    }
+    if (active.length)
+      throw new UserError(
+        `This repo already runs hooks from .git/hooks (${active.join(', ')}); setting core.hooksPath would turn them off, so nothing was changed. Move them into .githooks/ first, or re-run with --force.`,
+      );
+  }
   const want = readFileSync(source);
   if (existsSync(dest)) {
     if (readFileSync(dest).equals(want)) {

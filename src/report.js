@@ -9,8 +9,18 @@ const FORMAT = {
   errorRate: pct,
   toolErrorRate: pct,
   tokensPerCommit: tok,
+  outputTokensPerCommit: tok,
+  linesChangedCapped: String,
 };
-const METRIC_LABEL = { score: 'Score', commits: 'Commits', errorRate: 'Error rate', toolErrorRate: 'Tool errors', tokensPerCommit: 'Tokens/commit' };
+const METRIC_LABEL = {
+  score: 'Score',
+  commits: 'Commits',
+  errorRate: 'Error rate',
+  toolErrorRate: 'Tool errors',
+  tokensPerCommit: 'Tokens/commit',
+  outputTokensPerCommit: 'Output/commit',
+  linesChangedCapped: 'Lines (capped)',
+};
 
 export const noAgentCommits = (r) => `No agent commits found in ${r.repos.map((x) => x.name).join(', ')} since ${r.period.from}`;
 
@@ -20,13 +30,28 @@ const reattr = (r) => `${r.totals.reattributed} commits re-attributed from trans
 function boardRows(b, by) {
   const f = FORMAT[b.metric] || String;
   const name = by.charAt(0).toUpperCase() + by.slice(1);
-  if (b.id === 'most-output') return { headers: ['#', name, 'Commits', 'Lines changed'], rows: b.entries.map((e) => [String(e.rank), e.name, String(e.commits), String(e.linesChanged)]) };
+  if (b.id === 'most-output')
+    return { headers: ['#', name, 'Lines (capped)', 'Lines changed', 'Commits'], rows: b.entries.map((e) => [String(e.rank), e.name, String(e.value), String(e.linesChanged), String(e.commits)]) };
+  if (b.id === 'most-efficient')
+    return {
+      headers: ['#', name, 'Output/commit', 'Fresh input/commit', 'Cache reads/commit', 'Commits'],
+      rows: b.entries.map((e) => [String(e.rank), e.name, f(e.value), dash(e.freshInputPerCommit, tok), dash(e.cacheReadPerCommit, tok), String(e.commits)]),
+    };
   return { headers: ['#', name, METRIC_LABEL[b.metric] || b.metric, 'Commits'], rows: b.entries.map((e) => [String(e.rank), e.name, f(e.value), String(e.commits)]) };
 }
 
 function detail(r) {
-  const headers = ['Model', 'Commits', 'Lines +/-', 'Error rate', 'Tool errors', 'Tokens/commit'];
-  const rows = r.models.map((g) => [g.name, String(g.commits), `+${g.linesAdded}/-${g.linesDeleted}`, dash(g.errorRate, pct), dash(g.toolErrorRate, pct), dash(g.tokensPerCommit, tok)]);
+  const headers = ['Model', 'Commits', 'Lines +/-', 'Error rate', 'Tool errors', 'Output/commit', 'Fresh input/commit', 'Cache reads/commit'];
+  const rows = r.models.map((g) => [
+    g.name,
+    String(g.commits),
+    `+${g.linesAdded}/-${g.linesDeleted}`,
+    dash(g.errorRate, pct),
+    dash(g.toolErrorRate, pct),
+    dash(g.outputTokensPerCommit, tok),
+    dash(g.freshInputPerCommit, tok),
+    dash(g.cacheReadPerCommit, tok),
+  ]);
   return { headers, rows };
 }
 

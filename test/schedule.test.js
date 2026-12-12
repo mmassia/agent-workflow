@@ -45,11 +45,11 @@ test('parseSince and insights', () => {
   assert.equal(parseSince('2w', now).days, 14);
   assert.throws(() => parseSince('soon', now));
   assert.throws(() => parseSince('2027-01-01', now));
-  const g = (name, commits, errorRate, tokensPerCommit) => ({ name, commits, errorRate, tokensPerCommit });
+  const g = (name, commits, errorRate, outputTokensPerCommit) => ({ name, commits, errorRate, outputTokensPerCommit, freshInputPerCommit: 1 });
   const out = insights([g('a', 20, 0.1, 500), g('b', 20, 0.4, 900), g('c', 2, 0, 1)], [g('b', 20, 0.2, null)], 10, 30);
   assert.equal(out.length, 3);
   assert.match(out[0], /b had an error rate of 40\.0%.*10\.0% for a/);
-  assert.match(out[1], /^a was the cheapest/);
+  assert.match(out[1], /^a wrote the fewest output tokens per commit/);
   assert.match(out[2], /b's error rate rose from 20\.0% to 40\.0%/);
   assert.deepEqual(insights([g('a', 3, 0.1, 1)], [], 10, 30), []);
 });

@@ -35,10 +35,11 @@ export function insights(models, prevModels, minCommits, days) {
     if (hi.errorRate > lo.errorRate)
       out.push(`${hi.name} had an error rate of ${pct(hi.errorRate)} (${hi.commits} commits) against ${pct(lo.errorRate)} for ${lo.name} (${lo.commits} commits).`);
   }
-  const withTok = real.filter((g) => g.tokensPerCommit !== null);
+  const withTok = real.filter((g) => g.outputTokensPerCommit !== null && g.outputTokensPerCommit !== undefined);
   if (withTok.length) {
-    const c = [...withTok].sort((a, b) => a.tokensPerCommit - b.tokensPerCommit || a.name.localeCompare(b.name))[0];
-    out.push(`${c.name} was the cheapest per commit at ${tok(c.tokensPerCommit)} tokens (input, output and cache reads).`);
+    const c = [...withTok].sort((a, b) => a.outputTokensPerCommit - b.outputTokensPerCommit || a.name.localeCompare(b.name))[0];
+    const fresh = c.freshInputPerCommit != null ? ` and ${tok(c.freshInputPerCommit)} fresh input` : '';
+    out.push(`${c.name} wrote the fewest output tokens per commit: ${tok(c.outputTokensPerCommit)}${fresh}.`);
   }
   const prev = new Map(prevModels.map((g) => [g.name, g]));
   let best = null;

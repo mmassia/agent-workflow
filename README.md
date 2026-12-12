@@ -77,42 +77,49 @@ Coverage: tokens from 30 of 30 agent commits (transcripts + cache)
 0 commits re-attributed from transcripts
 
 Best overall
-Mean percentile (0-100) across error rate (lower better), tool error rate (lower better), lines changed per commit (higher better, capped at the 95th percentile) and tokens per commit (lower better). Metrics with no data are skipped.
+Fewer than 3 groups, so not percentiles: mean of each metric scaled to the best group (best = 100, others in proportion) across error rate (lower better), tool error rate (lower better), lines changed per commit (higher better, each commit capped at the 95th percentile) and output tokens per commit (lower better). Metrics with no data are skipped.
 #  Model              Score  Commits
 -  -----------------  -----  -------
-1  claude-opus-5-5    66.7   14
-2  claude-sonnet-5-5  33.3   16
+1  claude-sonnet-5-5  91.6   15
+2  claude-opus-5-5    62.5   15
 
 Most output
-Commits, then lines changed (added plus deleted).
-#  Model              Commits  Lines changed
--  -----------------  -------  -------------
-1  claude-sonnet-5-5  16       290
-2  claude-opus-5-5    14       296
+Lines changed (added plus deleted), each commit capped at the 95th percentile of commit sizes so a generated file cannot win; commits shown alongside.
+#  Model              Lines (capped)  Lines changed  Commits
+-  -----------------  --------------  -------------  -------
+1  claude-opus-5-5    249             249            15
+2  claude-sonnet-5-5  248             249            15
 
 Fewest errors
-Share of commits that were reverted or fixed up soon after (lower is better).
+Share of commits reverted, or fixed by another session within 72 hours (lower is better).
 #  Model              Error rate  Commits
 -  -----------------  ----------  -------
-1  claude-opus-5-5    21.4%       14
-2  claude-sonnet-5-5  31.3%       16
+1  claude-sonnet-5-5  0.0%        15
+2  claude-opus-5-5    20.0%       15
+
+Most reliable tools
+Share of tool calls that returned an error, from transcripts (lower is better).
+#  Model              Tool errors  Commits
+-  -----------------  -----------  -------
+1  claude-sonnet-5-5  6.7%         15
+2  claude-opus-5-5    13.3%        15
 
 Most efficient
-Tokens (input, output and cache) per commit, from transcripts (lower is better).
-#  Model              Tokens/commit  Commits
--  -----------------  -------------  -------
-1  claude-sonnet-5-5  260.7k         16
-2  claude-opus-5-5    410.7k         14
+Output tokens per commit, from transcripts (lower is better). Fresh input (input plus cache writes) and cache reads are shown, not ranked.
+#  Model              Output/commit  Fresh input/commit  Cache reads/commit  Commits
+-  -----------------  -------------  ------------------  ------------------  -------
+1  claude-opus-5-5    14.0k          69.0k               400.0k              15
+2  claude-sonnet-5-5  21.0k          82.0k               400.0k              15
 
 By model
-Model              Commits  Lines +/-  Error rate  Tool errors  Tokens/commit
------------------  -------  ---------  ----------  -----------  -------------
-claude-sonnet-5-5  16       +290/-0    31.3%       -            260.7k
-claude-opus-5-5    14       +263/-33   21.4%       -            410.7k
+Model              Commits  Lines +/-  Error rate  Tool errors  Output/commit  Fresh input/commit  Cache reads/commit
+-----------------  -------  ---------  ----------  -----------  -------------  ------------------  ------------------
+claude-opus-5-5    15       +249/-0    20.0%       13.3%        14.0k          69.0k               400.0k
+claude-sonnet-5-5  15       +230/-19   0.0%        6.7%         21.0k          82.0k               400.0k
 
 Insights
-- claude-sonnet-5-5 had an error rate of 31.3% (16 commits) against 21.4% for claude-opus-5-5 (14 commits).
-- claude-sonnet-5-5 was the cheapest per commit at 260.7k tokens (input, output and cache reads).
+- claude-opus-5-5 had an error rate of 20.0% (15 commits) against 0.0% for claude-sonnet-5-5 (15 commits).
+- claude-opus-5-5 wrote the fewest output tokens per commit: 14.0k and 69.0k fresh input.
 ```
 
 Commits made by a Claude Code subagent carry the parent's model in the trailer; `stats` corrects them from the transcripts and reports how many it re-attributed. Claude Code deletes old transcripts, so every run saves the per-session token numbers (numbers only, never text) to `<dataDir>/sessions.json` and uses them when a transcript is gone. `--no-cache` skips reading and writing it.
