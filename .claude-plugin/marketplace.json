@@ -1,0 +1,11 @@
+{
+  "name": "agent-workflow",
+  "owner": { "name": "Max Mammia" },
+  "plugins": [
+    {
+      "name": "agent-workflow",
+      "source": "./",
+      "description": "plan-feature and agent-stats skills for planning, building and measuring agent work."
+    }
+  ]
+}

@@ -11,8 +11,9 @@
 #   Gemini CLI   GEMINI_CLI=1 (set on shell commands)
 #   anything     AI_AGENT (generic marker some agents set)
 #   override     AI_TOOL / AI_MODEL / AI_EFFORT / AI_SESSION in the tool's terminal env
-# Agents the hook cannot detect (Antigravity, Grok) write the trailers themselves
-# (AGENTS.md → Commands); the hook never overwrites trailers it did not detect.
+# Codex and other agents: no documented env marker is relied on here, so set AI_AGENT
+# or AI_TOOL (and AI_MODEL) in the agent's terminal env, or have the agent write the
+# trailers itself (AI-Tool, AI-Model). The hook never overwrites trailers it did not detect.
 
 msg_file="$1"
 source="$2"

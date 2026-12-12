@@ -1,0 +1,8 @@
+{
+  "name": "agent-workflow",
+  "version": "0.1.0",
+  "description": "Plan with a strong model, build with a cheaper one, and measure which models and tools perform from commit trailers.",
+  "author": { "name": "Max Mammia" },
+  "license": "MIT",
+  "repository": "https://github.com/maxmammia/agent-workflow"
+}
