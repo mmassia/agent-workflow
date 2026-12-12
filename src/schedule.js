@@ -2,9 +2,9 @@
 // Writes: macOS the launch agent plist; Linux the user crontab only with --install;
 // Windows nothing (prints a schtasks command). Undo: `schedule --off`.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { UserError } from './errors.js';
 
 export const LABEL = 'io.github.mmassia.agent-workflow';
@@ -92,7 +92,7 @@ function writeAtomic(file, text) {
  * opts: {platform, node, bin, every, at, off, status, install, dryRun, home, uid}
  */
 export function schedule(opts) {
-  const { platform = process.platform, node = process.execPath, bin, every, at = '09:00', off, status, install, dryRun, home = homedir() } = opts;
+  const { platform = process.platform, node = stableNode(), bin, every, at = '09:00', off, status, install, dryRun, home = homedir() } = opts;
   const uid = opts.uid ?? (process.getuid ? process.getuid() : 0);
   if (!off && !status && !['day', 'week'].includes(every)) throw new UserError('schedule needs --every day|week (or --off, --status)');
   const spec = { node, bin, every, at };
@@ -177,4 +177,26 @@ export function schedule(opts) {
     throw new UserError(`crontab write failed (${String(e.stderr || e.message).trim().split('\n')[0]}); not changed`);
   }
   return [off ? 'Schedule removed' : `Scheduled: report every ${every} at ${at}`, 'Undo: agent-workflow schedule --off --install'];
+}
+
+/**
+ * The node to put in a scheduled job. process.execPath is often a versioned
+ * install path (Homebrew's Cellar/node/24.1.0, nvm's versions/v24.1.0) that a
+ * later upgrade deletes; prefer a PATH entry that resolves to the same binary,
+ * such as /opt/homebrew/bin/node, which upgrades re-point.
+ */
+export function stableNode(execPath = process.execPath, pathEnv = process.env.PATH || '', real = realpathSafe) {
+  const target = real(execPath);
+  for (const dir of pathEnv.split(delimiter)) {
+    if (!dir) continue;
+    for (const name of ['node', 'node.exe']) {
+      const candidate = join(dir, name);
+      if (candidate !== execPath && target && real(candidate) === target) return candidate;
+    }
+  }
+  return execPath;
+}
+
+function realpathSafe(p) {
+  try { return realpathSync(p); } catch { return null; }
 }

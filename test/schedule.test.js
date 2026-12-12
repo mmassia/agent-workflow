@@ -83,3 +83,10 @@ test('saveCache failure is reported, not thrown, and leaves no temp file', () =>
   assert.equal(r.ok, false);
   rmSync(dir, { recursive: true, force: true });
 });
+
+test('stableNode prefers a PATH symlink to the same binary over a versioned path', async () => {
+  const { stableNode } = await import('../src/schedule.js');
+  const real = (p) => ({ '/cellar/node/24.1.0/bin/node': '/cellar/node/24.1.0/bin/node', '/brew/bin/node': '/cellar/node/24.1.0/bin/node', '/usr/bin/node': '/usr/bin/node' })[p] ?? null;
+  assert.equal(stableNode('/cellar/node/24.1.0/bin/node', '/usr/bin:/brew/bin', real), '/brew/bin/node');
+  assert.equal(stableNode('/cellar/node/24.1.0/bin/node', '/usr/bin', real), '/cellar/node/24.1.0/bin/node');
+});
