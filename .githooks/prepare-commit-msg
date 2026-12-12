@@ -1,12 +1,15 @@
 #!/bin/sh
 # Stamps commits made by an AI coding agent with AI-Tool, AI-Model, AI-Effort
-# and AI-Session trailers (plus AI-Agent for a Claude Code subagent), so model choice can be analysed later:
+# and AI-Session trailers, so model choice can be analysed later:
 #   git log --format='%h %(trailers:key=AI-Tool,valueonly,separator=) %(trailers:key=AI-Model,valueonly,separator=) %(trailers:key=AI-Effort,valueonly,separator=) %s'
 # A commit made by hand (no agent marker, no trailers) is left alone.
 # Enabled with: git config core.hooksPath .githooks
 #
 # Detection, most reliable first:
-#   Claude Code  CLAUDECODE=1; model from the session transcript, effort from CLAUDE_EFFORT
+#   Claude Code  CLAUDECODE=1; model from the session transcript, effort from CLAUDE_EFFORT.
+#                Subagents share the parent's session id and env, so a subagent's commit
+#                carries the parent's model here; `agent-workflow stats` corrects it
+#                from the transcripts (see docs/metrics.md).
 #   Cursor       CURSOR_AGENT=1 (set on agent commands; verified in Cursor's bundle)
 #   Gemini CLI   GEMINI_CLI=1 (set on shell commands)
 #   anything     AI_AGENT (generic marker some agents set)
@@ -23,26 +26,13 @@ tool="${AI_TOOL:-}"
 model="${AI_MODEL:-}"
 effort="${AI_EFFORT:-}"
 session="${AI_SESSION:-}"
-agent=""
 
 if [ "$CLAUDECODE" = "1" ]; then
   tool="${tool:-claude-code}"
   effort="${effort:-${CLAUDE_EFFORT:-default}}"
   session="${session:-$CLAUDE_CODE_SESSION_ID}"
   if [ -z "$model" ] && [ -n "$CLAUDE_CODE_SESSION_ID" ]; then
-    main=$(ls -t "$HOME"/.claude/projects/*/"$CLAUDE_CODE_SESSION_ID".jsonl 2>/dev/null | head -1)
-    transcript="$main"
-    # Subagents share their parent's session id and keep their own transcripts in
-    # <session>/subagents/agent-<id>.jsonl. The committer is whichever transcript,
-    # newest first, has just issued a git commit.
-    if [ -n "$main" ] && [ -d "${main%.jsonl}/subagents" ]; then
-      for t in $(ls -t "${main%.jsonl}/subagents"/agent-*.jsonl "$main" 2>/dev/null); do
-        if tail -n 3 "$t" | grep -q 'git[^"]*commit'; then transcript="$t"; break; fi
-      done
-      case "$transcript" in
-        */subagents/agent-*) agent=$(basename "$transcript" .jsonl); agent="${agent#agent-}" ;;
-      esac
-    fi
+    transcript=$(ls -t "$HOME"/.claude/projects/*/"$CLAUDE_CODE_SESSION_ID".jsonl 2>/dev/null | head -1)
     [ -n "$transcript" ] && model=$(grep -o '"model":"claude-[^"]*"' "$transcript" | tail -1 | sed 's/.*:"\(.*\)"/\1/')
   fi
 elif [ "$CURSOR_AGENT" = "1" ]; then
@@ -74,5 +64,4 @@ git interpret-trailers --in-place --if-exists replace \
   --trailer "AI-Model: ${model:-unknown}" \
   --trailer "AI-Effort: ${effort:-n/a}" \
   ${session:+--trailer "AI-Session: $session"} \
-  ${agent:+--trailer "AI-Agent: $agent"} \
   "$msg_file"
